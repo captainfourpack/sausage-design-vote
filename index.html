@@ -22,7 +22,7 @@
   .intro { color: var(--muted); margin: 0 0 20px; }
   section {
     background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 16px 0; margin: 0 16px 14px;
+    padding: 16px 0; margin: 0 16px 14px; scroll-margin-top: 12px;
   }
   section > .pad h2 { font-size: 1.1rem; margin: 0 0 4px; }
   .hint { color: var(--muted); font-size: .92rem; margin: 0 0 12px; }
@@ -71,9 +71,9 @@
   /* Wider screens: show each brand's three designs side by side */
   @media (min-width: 760px) {
     main { max-width: 960px; }
-    .designs { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); grid-auto-columns: auto; overflow: visible; }
+    .designs { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); grid-auto-columns: auto; overflow: visible; }
     .swipe { display: none; }
-    .overall { max-width: 640px; }
+    .overall { max-width: 640px; grid-template-columns: repeat(3, 1fr); }
   }
 </style>
 </head>
@@ -88,22 +88,25 @@ const CONFIG = {
   round: "Friends design vote",
 
   title: "Help pick a sausage brand",
-  intro: "I'm starting a small sausage business and would like advice on the name and the look. Swipe through each brand's designs, tap your favourite, then pick your overall winner. Every question is optional.",
+  intro: "I'm starting a small sausage business and would like some help with the look and feel of the name, branding, and logo. Swipe through each brand's designs, tap your favourite, then pick your overall winner. Every question is optional.",
 
   // Brands and their designs. Brands and designs are shuffled for each person.
   brands: [
     { name: "Slocombe's", designs: [
       { id: "slocombes-sepia",      img: "img/slocombes-sepia.jpg" },
       { id: "slocombes-green",      img: "img/slocombes-green.jpg" },
-      { id: "slocombes-red-banner", img: "img/slocombes-red-banner.jpg" } ] },
+      { id: "slocombes-red-banner", img: "img/slocombes-red-banner.jpg" },
+      { id: "slocombes-plain-cream", img: "img/slocombes-plain-cream.jpg" } ] },
     { name: "Bangkok Link", designs: [
       { id: "bangkok-link-red",          img: "img/bangkok-link-red.jpg" },
       { id: "bangkok-link-brick",        img: "img/bangkok-link-brick.jpg" },
-      { id: "bangkok-link-street-stall", img: "img/bangkok-link-street-stall.jpg" } ] },
+      { id: "bangkok-link-street-stall", img: "img/bangkok-link-street-stall.jpg" },
+      { id: "bangkok-link-plain-cream",  img: "img/bangkok-link-plain-cream.jpg" } ] },
     { name: "Kham & Co", designs: [
       { id: "kham-and-co-black-gold",    img: "img/kham-and-co-black-gold.jpg" },
       { id: "kham-and-co-cream-plum",    img: "img/kham-and-co-cream-plum.jpg" },
-      { id: "kham-and-co-navy-pavilion", img: "img/kham-and-co-navy-pavilion.jpg" } ] }
+      { id: "kham-and-co-navy-pavilion", img: "img/kham-and-co-navy-pavilion.jpg" },
+      { id: "kham-and-co-plain-cream",   img: "img/kham-and-co-plain-cream.jpg" } ] }
   ],
 
   thanks: "Thank you! Your picks are in.",
@@ -120,6 +123,8 @@ const BRANDS = shuffle(CONFIG.brands).map(b => ({ ...b, designs: shuffle(b.desig
 const LETTERS = ["A", "B", "C", "D", "E"];
 const byId = {};
 BRANDS.forEach(b => b.designs.forEach((d, i) => byId[d.id] = { ...d, brand: b.name, letter: LETTERS[i] }));
+
+const answered = new Set();
 
 function render() {
   document.getElementById("app").innerHTML = `
@@ -178,7 +183,16 @@ function render() {
     </div>
   </form>`;
   const form = document.getElementById("f");
-  form.addEventListener("change", e => { if (e.target.name.startsWith("best_")) renderOverall(); });
+  form.addEventListener("change", e => {
+    const name = e.target.name;
+    if (name.startsWith("best_")) renderOverall();
+    // On the first answer to each question, glide on to the next one so nothing gets missed.
+    if ((name.startsWith("best_") || name === "overall_favourite") && !answered.has(name)) {
+      answered.add(name);
+      const next = name === "overall_favourite" ? document.getElementById("why") : e.target.closest("section").nextElementSibling;
+      setTimeout(() => next.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: name === "overall_favourite" ? "center" : "start" }), 450);
+    }
+  });
   form.addEventListener("submit", onSubmit);
   renderOverall();
 }
