@@ -68,6 +68,13 @@
   .msg { text-align: center; margin-top: 12px; color: var(--muted); }
   .thanks { text-align: center; padding: 40px 16px; }
   .thanks h2 { font-size: 1.5rem; }
+  /* Wider screens: show each brand's three designs side by side */
+  @media (min-width: 760px) {
+    main { max-width: 960px; }
+    .designs { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); grid-auto-columns: auto; overflow: visible; }
+    .swipe { display: none; }
+    .overall { max-width: 640px; }
+  }
 </style>
 </head>
 <body>
@@ -81,7 +88,7 @@ const CONFIG = {
   round: "Friends design vote",
 
   title: "Help pick a sausage brand",
-  intro: "I'm starting a small sausage business and can't decide on the name or the look. Swipe through each brand's designs, tap your favourite, then pick your overall winner. Every question is optional.",
+  intro: "I'm starting a small sausage business and would like advice on the name and the look. Swipe through each brand's designs, tap your favourite, then pick your overall winner. Every question is optional.",
 
   // Brands and their designs. Brands and designs are shuffled for each person.
   brands: [
