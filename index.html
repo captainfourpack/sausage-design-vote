@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pick a sausage brand</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --bg: #f6f3ee; --card: #ffffff; --ink: #2a2622; --muted: #6f675e;
+    --line: #e4dccf; --accent: #2f5d50; --accent-ink: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 640px; margin: 0 auto; padding: 20px 0 48px; }
+  .pad { padding: 0 16px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .intro { color: var(--muted); margin: 0 0 20px; }
+  section {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 0; margin: 0 16px 14px;
+  }
+  section > .pad h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: .92rem; margin: 0 0 12px; }
+  /* Swipeable row of designs */
+  .designs {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 74%; gap: 12px;
+    overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 16px 10px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  }
+  .designs input { position: absolute; opacity: 0; pointer-events: none; }
+  .designs label {
+    position: relative; display: block; scroll-snap-align: center; cursor: pointer;
+    border: 3px solid transparent; border-radius: 12px; padding: 4px; background: #fff;
+  }
+  .designs img { width: 100%; height: auto; display: block; border-radius: 8px; aspect-ratio: 2 / 3; background: #eee; }
+  .designs .tag { display: block; text-align: center; font-size: .9rem; color: var(--muted); margin-top: 6px; }
+  .designs input:checked + label { border-color: var(--accent); }
+  .designs input:checked + label::after {
+    content: "✓"; position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-weight: 700; line-height: 34px; text-align: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,.3);
+  }
+  .designs input:checked + label .tag { color: var(--accent); font-weight: 600; }
+  .designs input:focus-visible + label { outline: 3px solid #9cc3b6; outline-offset: 2px; }
+  .swipe { text-align: center; color: var(--muted); font-size: .85rem; margin: 2px 0 0; }
+  .overall { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px; }
+  .overall label .tag { font-size: .8rem; }
+  .overall-empty { color: var(--muted); padding: 0 16px; }
+  .field { margin-top: 12px; }
+  .field label { display: block; font-size: .95rem; margin-bottom: 4px; }
+  input[type=text], textarea {
+    font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    background: #fff; color: var(--ink); width: 100%;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  .hp { position: absolute; left: -9999px; }
+  .actions { padding: 0 16px; }
+  button {
+    font: inherit; font-weight: 600; width: 100%; min-height: 52px; border: 0; border-radius: 12px;
+    background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  }
+  button:disabled { opacity: .6; }
+  .msg { text-align: center; margin-top: 12px; color: var(--muted); }
+  .thanks { text-align: center; padding: 40px 16px; }
+  .thanks h2 { font-size: 1.5rem; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script>
+/* ===== SETTINGS: edit this block to change the page ===== */
+const CONFIG = {
+  // Apps Script web app URL that saves each answer to the Google Sheet.
+  endpoint: "PASTE_APPS_SCRIPT_URL_HERE",
+  round: "Friends design vote",
+
+  title: "Help pick a sausage brand",
+  intro: "I'm starting a small sausage business and can't decide on the name or the look. Swipe through each brand's designs, tap your favourite, then pick your overall winner. Every question is optional.",
+
+  // Brands and their designs. Brands and designs are shuffled for each person.
+  brands: [
+    { name: "Slocombe's", designs: [
+      { id: "slocombes-sepia",      img: "img/slocombes-sepia.jpg" },
+      { id: "slocombes-green",      img: "img/slocombes-green.jpg" },
+      { id: "slocombes-red-banner", img: "img/slocombes-red-banner.jpg" } ] },
+    { name: "Bangkok Link", designs: [
+      { id: "bangkok-link-red",          img: "img/bangkok-link-red.jpg" },
+      { id: "bangkok-link-brick",        img: "img/bangkok-link-brick.jpg" },
+      { id: "bangkok-link-street-stall", img: "img/bangkok-link-street-stall.jpg" } ] },
+    { name: "Kham & Co", designs: [
+      { id: "kham-and-co-black-gold",    img: "img/kham-and-co-black-gold.jpg" },
+      { id: "kham-and-co-cream-plum",    img: "img/kham-and-co-cream-plum.jpg" },
+      { id: "kham-and-co-navy-pavilion", img: "img/kham-and-co-navy-pavilion.jpg" } ] }
+  ],
+
+  thanks: "Thank you! Your picks are in.",
+  thanksNote: "You can close this window now."
+};
+/* ===== END OF SETTINGS ===== */
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// Fixed per visit, so the order people saw can be recorded.
+const BRANDS = shuffle(CONFIG.brands).map(b => ({ ...b, designs: shuffle(b.designs) }));
+const LETTERS = ["A", "B", "C", "D", "E"];
+const byId = {};
+BRANDS.forEach(b => b.designs.forEach((d, i) => byId[d.id] = { ...d, brand: b.name, letter: LETTERS[i] }));
+
+function render() {
+  document.getElementById("app").innerHTML = `
+  <div class="pad">
+    <h1>${esc(CONFIG.title)}</h1>
+    <p class="intro">${esc(CONFIG.intro)}</p>
+  </div>
+  <form id="f" novalidate>
+    ${BRANDS.map((b, bi) => `
+      <section>
+        <div class="pad">
+          <h2>${esc(b.name)}</h2>
+          <p class="hint">Which ${esc(b.name)} design do you like best?</p>
+        </div>
+        <div class="designs" role="radiogroup" aria-label="${esc(b.name)} designs">
+          ${b.designs.map((d, i) => `
+            <input type="radio" id="d_${bi}_${i}" name="best_${slug(b.name)}" value="${esc(d.id)}">
+            <label for="d_${bi}_${i}">
+              <img src="${esc(d.img)}" alt="${esc(b.name)} design ${LETTERS[i]}" ${bi > 0 ? 'loading="lazy"' : ""} width="720" height="1080">
+              <span class="tag">Design ${LETTERS[i]}</span>
+            </label>`).join("")}
+        </div>
+        <p class="swipe">Swipe for more →</p>
+      </section>`).join("")}
+
+    <section>
+      <div class="pad">
+        <h2>Your overall favourite</h2>
+        <p class="hint">Of the designs you picked, which one would you most like to see on a pack of sausages?</p>
+      </div>
+      <div id="overall"></div>
+      <div class="pad">
+        <div class="field">
+          <label for="why">Why that one?</label>
+          <input type="text" id="why" name="why_overall" maxlength="300">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="pad">
+        <h2>Anything else?</h2>
+        <p class="hint">Names, colours, logos, lettering: any criticism is welcome.</p>
+        <textarea name="comments" maxlength="2000" aria-label="Comments"></textarea>
+        <div class="field">
+          <label for="name">Your name (optional)</label>
+          <input type="text" id="name" name="name" autocomplete="name" maxlength="100">
+        </div>
+      </div>
+    </section>
+
+    <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <div class="actions">
+      <button type="submit" id="send">Send</button>
+      <p class="msg" id="msg"></p>
+    </div>
+  </form>`;
+  const form = document.getElementById("f");
+  form.addEventListener("change", e => { if (e.target.name.startsWith("best_")) renderOverall(); });
+  form.addEventListener("submit", onSubmit);
+  renderOverall();
+}
+
+// The overall question shows only the designs this person picked.
+function renderOverall() {
+  const form = document.getElementById("f");
+  const current = form.querySelector('input[name="overall_favourite"]:checked')?.value;
+  const picks = BRANDS.map(b => form.querySelector(`input[name="best_${slug(b.name)}"]:checked`)?.value).filter(Boolean);
+  const box = document.getElementById("overall");
+  if (!picks.length) { box.innerHTML = `<p class="overall-empty">Pick a favourite for each brand above, and they'll appear here.</p>`; return; }
+  box.innerHTML = `<div class="designs overall" role="radiogroup" aria-label="Overall favourite">` + picks.map((id, i) => {
+    const d = byId[id];
+    return `<input type="radio" id="o_${i}" name="overall_favourite" value="${esc(id)}"${id === current ? " checked" : ""}>
+      <label for="o_${i}"><img src="${esc(d.img)}" alt="${esc(d.brand)} design ${d.letter}"><span class="tag">${esc(d.brand)}</span></label>`;
+  }).join("") + `</div>`;
+}
+
+// Unsent answers are kept on the phone and retried if the connection drops.
+const QUEUE = "design_vote_queue";
+const queue = () => JSON.parse(localStorage.getItem(QUEUE) || "[]");
+const saveQueue = q => localStorage.setItem(QUEUE, JSON.stringify(q));
+async function post(entry) { await fetch(CONFIG.endpoint, { method: "POST", mode: "no-cors", body: new URLSearchParams(entry) }); }
+async function flush() {
+  const left = [];
+  for (const e of queue()) { try { await post(e); } catch { left.push(e); } }
+  saveQueue(left); return left.length;
+}
+
+async function onSubmit(ev) {
+  ev.preventDefault();
+  const form = ev.target, btn = document.getElementById("send"), msg = document.getElementById("msg");
+  const data = {};
+  BRANDS.forEach(b => data["best_" + slug(b.name)] = "");
+  data.overall_favourite = ""; data.overall_brand = "";
+  for (const el of form.elements) if (el.name) data[el.name] = "";
+  Object.assign(data, Object.fromEntries(new FormData(form).entries()));
+  if (data.website) return;            // bot trap
+  delete data.website;
+  if (data.overall_favourite) data.overall_brand = byId[data.overall_favourite].brand;
+  const entry = {
+    submission_id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random(),
+    submitted_at: new Date().toISOString(), round: CONFIG.round,
+    ...Object.fromEntries(Object.entries(data).filter(([k]) => k.startsWith("best_"))),
+    overall_favourite: data.overall_favourite, overall_brand: data.overall_brand,
+    why_overall: data.why_overall, comments: data.comments, name: data.name,
+    order_shown: BRANDS.map(b => b.designs.map(d => d.id).join("|")).join(" / ")
+  };
+  entry._order = Object.keys(entry).join(",");
+  btn.disabled = true; btn.textContent = "Sending…";
+  saveQueue([...queue(), entry]);
+  if (await flush() === 0) {
+    document.getElementById("app").innerHTML = `<div class="thanks"><h2>${esc(CONFIG.thanks)}</h2><p>${esc(CONFIG.thanksNote)}</p></div>`;
+  } else {
+    btn.disabled = false; btn.textContent = "Try again";
+    msg.textContent = "No connection right now. Your picks are saved on this phone and will send when you're back online.";
+  }
+}
+
+window.addEventListener("online", flush);
+render();
+if (queue().length) flush();
+</script>
+</body>
+</html>
